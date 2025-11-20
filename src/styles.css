@@ -1,0 +1,55 @@
+@import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;700&family=Noto+Sans+SC:wght@400;700;900&display=swap');
+
+:root {
+  --neon-blue: #00f3ff;
+  --neon-pink: #ff00ff;
+  --neon-green: #0aff0a;
+  --neon-yellow: #ffea00;
+  --bg-dark: #050510;
+  --panel-bg: rgba(10, 15, 30, 0.85);
+}
+
+body {
+  font-family: 'Rajdhani', 'Noto Sans SC', sans-serif;
+  background-color: #000;
+  color: #e0e7ff;
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-image: radial-gradient(circle at center, #1a1a2e 0%, #000 100%);
+}
+
+#viewport-container {
+  width: 1200px;
+  height: 850px;
+  transform-origin: center center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+#game-container {
+  position: relative;
+  box-shadow: 0 0 80px rgba(0, 243, 255, 0.15);
+  border: 1px solid #1e293b;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+canvas {
+  background-color: var(--bg-dark);
+  cursor: crosshair;
+  display: block;
+}
+
+.glass-panel {
+  background: var(--panel-bg);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+}
