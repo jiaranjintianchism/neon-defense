@@ -4,14 +4,17 @@ import { gameState, resetGameState } from './state';
 import { updateHUDFromState } from './uiState';
 import { updateSkillsFromState } from './skillUiState';
 import { updateBossUiFromEnemies } from './bossUiState';
-import { initBgParticles, updateBgParticles, drawBgParticles } from './bgSystem';
+import { initBgParticles, updateBgParticles } from './bgSystem';
 import { updateOrbUIFromState } from './orbUiState';
 import { createEnemy, initEnemyTarget, drawEnemy, createTower, drawTower } from './entities';
 import { updateEnemy } from './systems/enemySystem';
 import { updateTowers } from './systems/towerSystem';
-import { updateProjectiles, drawProjectiles } from './systems/projectileSystem';
+import { updateProjectiles } from './systems/projectileSystem';
 import { handleWaveEnd } from './unlockSystem';
 import { showMapNotify } from './mapUiState';
+import { initPixi, rebuildStaticScene, syncPixiFromState, syncBgParticlesPixi, syncProjectilesPixi, syncEffectsPixi, syncGlobalFxPixi } from './pixiApp';
+import { updateEffects } from './effectSystem';
+import { updateSkillsRuntime } from './skillSystem';
 
 // 基础 canvas 循环，后续可以逐步把塔防逻辑从旧 HTML 中迁移进来
 // 为了先跑通结构，这里暂时关闭 TS 严格检查
@@ -75,6 +78,14 @@ function drawPath() {
 let mouseX = 0;
 let mouseY = 0;
 
+function updateMouseFromEvent(e: PointerEvent, target: HTMLElement) {
+  const rect = target.getBoundingClientRect();
+  const scaleX = (COLS * TILE_SIZE) / rect.width;
+  const scaleY = (ROWS * TILE_SIZE) / rect.height;
+  mouseX = (e.clientX - rect.left) * scaleX;
+  mouseY = (e.clientY - rect.top) * scaleY;
+}
+
 function canPlace(c: number, r: number): boolean {
   if (c < 0 || c >= COLS || r < 0 || r >= ROWS) return false;
   // 已有塔占用
@@ -120,8 +131,9 @@ function drawPlacement() {
 export function startWave() {
   gameState.waveActive = true;
   gameState.bossActive = gameState.wave % 5 === 0;
-  gameState.enemiesToSpawn = gameState.bossActive ? 1 : 8 + Math.floor(gameState.wave * 1.5);
-  gameState.spawnInterval = Math.max(200, 1100 - gameState.wave * 25);
+  const baseCount = 10 + Math.floor(gameState.wave * 2);
+  gameState.enemiesToSpawn = gameState.bossActive ? 1 : baseCount;
+  gameState.spawnInterval = Math.max(350, 1300 - gameState.wave * 20);
   gameState.spawnTimer = 0;
 }
 
@@ -150,20 +162,17 @@ function nextMap() {
   gameState.selectedPlacedTower = null;
 
   showMapNotify('MAP ROUTE UPDATED');
+
+  rebuildStaticScene();
 }
 
 function animate() {
   if (!ctx || !canvas) return;
 
-  ctx.fillStyle = '#050510';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
 
   updateBgParticles();
-  drawBgParticles();
-
-  drawGrid();
-
-  drawPath();
+  syncBgParticlesPixi();
 
   const isActive = gameState.status === 'PLAYING' && !gameState.paused;
 
@@ -211,19 +220,26 @@ function animate() {
       handleWaveEnd();
     }
 
-    // 全局技能计时器衰减（冻结/过载/狂暴）
+    // 全局技能计时器衰减（冻结/过载/狂暴 + 一次性闪光）
     if (gameState.globalFreezeTimer > 0) gameState.globalFreezeTimer -= 1;
     if (gameState.globalOverloadTimer > 0) gameState.globalOverloadTimer -= 1;
     if (gameState.globalRageTimer > 0) gameState.globalRageTimer -= 1;
+    if (gameState.globalNukeFlashTimer > 0) gameState.globalNukeFlashTimer -= 1;
+    if (gameState.globalMidasFlashTimer > 0) gameState.globalMidasFlashTimer -= 1;
+
+    updateSkillsRuntime();
 
     const now = performance.now();
     updateTowers(now);
     updateProjectiles();
   }
 
-  gameState.towers.forEach((t) => drawTower(t));
-  drawProjectiles();
-  gameState.enemies.forEach((e) => drawEnemy(e));
+  updateEffects();
+
+  syncPixiFromState();
+  syncProjectilesPixi();
+  syncEffectsPixi();
+  syncGlobalFxPixi();
 
   drawPlacement();
 
@@ -250,49 +266,60 @@ export function initGame() {
 
   resetGameState();
 
+  const container = document.getElementById('game-container') as HTMLElement | null;
+  if (container) {
+    void initPixi(container).then((app) => {
+      const view = app.view as HTMLCanvasElement;
+
+      view.addEventListener('pointermove', (e: PointerEvent) => {
+        updateMouseFromEvent(e, view);
+      });
+
+      view.addEventListener('pointerdown', (e: PointerEvent) => {
+        if (e.button !== 0 && e.button !== 2) return;
+        updateMouseFromEvent(e, view);
+
+        const c = Math.floor(mouseX / TILE_SIZE);
+        const r = Math.floor(mouseY / TILE_SIZE);
+
+        if (e.button === 2) {
+          e.preventDefault();
+          gameState.selectedPlacedTower = null;
+          gameState.selectedTowerId = null;
+          return;
+        }
+
+        const existing = (gameState.towers as any[]).find((t: any) => t.c === c && t.r === r);
+        if (existing) {
+          gameState.selectedPlacedTower = existing;
+          gameState.selectedTowerId = null;
+          return;
+        }
+
+        gameState.selectedPlacedTower = null;
+
+        const typeId = gameState.selectedTowerId;
+        if (!typeId) return;
+        const cfg = TOWER_DATA[typeId as keyof typeof TOWER_DATA];
+        if (!canPlace(c, r)) return;
+        if (gameState.money < cfg.cost) return;
+        gameState.money -= cfg.cost;
+        gameState.towers.push(createTower(c, r, typeId));
+        // 放置一座塔后，退出建造模式
+        gameState.selectedTowerId = null;
+      });
+
+      view.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+      });
+    });
+  }
+
   // 默认选中速射塔，后续可以接入建造菜单切换塔型
   gameState.selectedTowerId = 1;
 
   // 初始化背景粒子
   initBgParticles();
-
-  // 鼠标交互：用于计算光标所在格子与建塔
-  canvasEl.addEventListener('mousemove', (e) => {
-    const rect = canvasEl.getBoundingClientRect();
-    const scaleX = canvasEl.width / rect.width;
-    const scaleY = canvasEl.height / rect.height;
-    mouseX = (e.clientX - rect.left) * scaleX;
-    mouseY = (e.clientY - rect.top) * scaleY;
-  });
-
-  canvasEl.addEventListener('click', () => {
-    const c = Math.floor(mouseX / TILE_SIZE);
-    const r = Math.floor(mouseY / TILE_SIZE);
-    const existing = (gameState.towers as any[]).find((t: any) => t.c === c && t.r === r);
-    if (existing) {
-      gameState.selectedPlacedTower = existing;
-      gameState.selectedTowerId = null;
-      return;
-    }
-
-    gameState.selectedPlacedTower = null;
-
-    const typeId = gameState.selectedTowerId;
-    if (!typeId) return;
-    const cfg = TOWER_DATA[typeId as keyof typeof TOWER_DATA];
-    if (!canPlace(c, r)) return;
-    if (gameState.money < cfg.cost) return;
-    gameState.money -= cfg.cost;
-    gameState.towers.push(createTower(c, r, typeId));
-    // 放置一座塔后，退出建造模式
-    gameState.selectedTowerId = null;
-  });
-
-  canvasEl.addEventListener('contextmenu', (e) => {
-    e.preventDefault();
-    gameState.selectedPlacedTower = null;
-    gameState.selectedTowerId = null;
-  });
 
   animate();
 }

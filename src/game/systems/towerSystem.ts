@@ -111,6 +111,28 @@ function fireTower(tower: Tower, target: any) {
     fx.slow = specials.slow;
   }
 
-  // 通过弹道系统结算伤害
-  spawnProjectile(tower, target, (baseStats as any).type, finalDmg, isCrit, fx);
+  fx.crit = isCrit;
+
+  // 主目标弹道
+  const projType = (baseStats as any).type;
+  spawnProjectile(tower, target, projType, finalDmg, isCrit, fx);
+
+  // 飓风宝珠：额外分裂弹道
+  if (specials.split > 0) {
+    const range = getTowerStat(tower, 'range');
+    const enemies = gameState.enemies as any[];
+    let fired = 0;
+    for (const e of enemies) {
+      if (e === target) continue;
+      if (fired >= specials.split) break;
+      const d = Math.hypot(e.x - tower.x, e.y - tower.y);
+      if (d <= range) {
+        const ratio = specials.splitPwr[fired] ?? specials.splitPwr[specials.splitPwr.length - 1] ?? 0.5;
+        const splitDmg = finalDmg * ratio;
+        const splitFx = { ...fx, splitChild: true, crit: false };
+        spawnProjectile(tower, e as any, projType, splitDmg, false, splitFx);
+        fired += 1;
+      }
+    }
+  }
 }

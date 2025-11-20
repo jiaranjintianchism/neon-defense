@@ -50,6 +50,11 @@ export interface GameState {
   globalFreezeTimer: number;
   globalOverloadTimer: number;
   globalRageTimer: number;
+  globalNukeFlashTimer: number;
+  globalMidasFlashTimer: number;
+
+  globalNukeTicksRemaining: number;
+  globalNukeTickTimer: number;
 
   modifiers: ModifiersState;
   pendingUnlock: number | null;
@@ -88,6 +93,11 @@ export function createInitialState(): GameState {
     globalFreezeTimer: 0,
     globalOverloadTimer: 0,
     globalRageTimer: 0,
+    globalNukeFlashTimer: 0,
+    globalMidasFlashTimer: 0,
+
+    globalNukeTicksRemaining: 0,
+    globalNukeTickTimer: 0,
 
     modifiers: {
       damage: 1.0,

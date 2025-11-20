@@ -9,6 +9,7 @@
     "type-check": "vue-tsc -b"
   },
   "dependencies": {
+    "pixi.js": "^7.2.4",
     "vue": "^3.4.0"
   },
   "devDependencies": {

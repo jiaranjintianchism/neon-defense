@@ -2,6 +2,7 @@ import { gameState } from '../state';
 import { canvas, ctx } from '../renderContext';
 import type { Enemy, Tower } from '../entities';
 import { maybeDropLoot } from '../lootSystem';
+import { spawnExplosion, spawnChain, spawnPoisonCloud, spawnShotTrail, spawnDamageText, spawnShards } from '../effectSystem';
 
 // 简化版弹道系统：只处理单体命中，先不实现溅射/链雷等高级效果
 
@@ -21,6 +22,9 @@ interface ProjectileState {
   color: string;
   trail: { x: number; y: number }[];
   pierce?: boolean;
+  sourceX: number;
+  sourceY: number;
+  splitChild?: boolean;
 }
 
 const SPLASH_RADIUS_BASE = 80; // 像素
@@ -36,7 +40,8 @@ export function spawnProjectile(
   fx: any,
 ) {
   const speed = type === 'sniper' ? 22 : 12;
-  const radius = type === 'splash' ? 6 : 3;
+  const isSplit = !!(fx && fx.splitChild);
+  const radius = isSplit ? 3 : type === 'splash' ? 6 : type === 'laser' ? 4 : 3;
   const angle = Math.atan2(target.y - from.y, target.x - from.x);
   const pierce = type === 'laser';
 
@@ -53,9 +58,12 @@ export function spawnProjectile(
     fx,
     dead: false,
     target,
-    color: crit ? '#fcd34d' : type === 'poison' ? '#84cc16' : '#ffffff',
+    color: isSplit ? '#60a5fa' : crit ? '#fcd34d' : type === 'poison' ? '#84cc16' : '#ffffff',
     trail: [],
     pierce,
+    sourceX: from.x,
+    sourceY: from.y,
+    splitChild: isSplit,
   };
 
   (gameState.projectiles as any[]).push(proj);
@@ -74,10 +82,14 @@ function applyDamage(enemy: Enemy, dmg: number, fx: any) {
 
   enemy.hp -= dmg;
 
+  const isCrit = !!(fx && fx.crit);
+  spawnDamageText(enemy.x, enemy.y - enemy.radius, dmg, isCrit);
+
   if (enemy.hp <= 0) {
-    // 基础死亡处理：奖励金币并从数组移除，同时尝试掉落战利品
-    gameState.money += Math.floor(enemy.bounty * gameState.modifiers.goldGain);
+    gameState.money += Math.floor(enemy.bounty * gameState.modifiers.goldGain * 0.8);
     maybeDropLoot(enemy.x, enemy.y);
+    const shardColor = (enemy as any).isBoss || (enemy as any).isElite ? '#facc15' : enemy.color;
+    spawnShards(enemy.x, enemy.y, shardColor, (enemy as any).isBoss ? 12 : 6);
     const idx = (gameState.enemies as any[]).indexOf(enemy as any);
     if (idx >= 0) (gameState.enemies as any[]).splice(idx, 1);
   }
@@ -88,6 +100,7 @@ function handleHit(p: ProjectileState, primary: Enemy) {
 
   if (p.type === 'splash') {
     const radius = SPLASH_RADIUS_BASE * (gameState.modifiers.splashRadius || 1);
+    spawnExplosion(p.x, p.y, radius, '#ef4444');
     for (const e of enemies) {
       if (Math.hypot(e.x - p.x, e.y - p.y) <= radius + e.radius) {
         applyDamage(e, p.dmg, p.fx);
@@ -101,13 +114,20 @@ function handleHit(p: ProjectileState, primary: Enemy) {
     // 首个目标吃满伤害
     applyDamage(primary, p.dmg, p.fx);
 
+    // 首段闪电：命中的第一个目标
+    spawnChain(p.x, p.y, primary.x, primary.y, '#f59e0b');
+
     const candidates = enemies
       .filter((e) => e !== primary && e.hp > 0 && Math.hypot(e.x - primary.x, e.y - primary.y) <= CHAIN_RADIUS)
       .sort((a, b) => Math.hypot(a.x - primary.x, a.y - primary.y) - Math.hypot(b.x - primary.x, b.y - primary.y));
 
     let extraDmg = p.dmg * 0.7;
+    let last = primary;
     for (let i = 0; i < CHAIN_MAX_EXTRA && i < candidates.length; i += 1) {
-      applyDamage(candidates[i], extraDmg, p.fx);
+      const e = candidates[i];
+      applyDamage(e, extraDmg, p.fx);
+      spawnChain(last.x, last.y, e.x, e.y, '#f59e0b');
+      last = e;
       extraDmg *= 0.7;
     }
 
@@ -117,11 +137,26 @@ function handleHit(p: ProjectileState, primary: Enemy) {
 
   if (p.type === 'laser') {
     // 激光：可贯穿多名敌人，因此只结算伤害但不立刻销毁弹体
+    // 命中时附带一小圈蓝绿色爆炸特效
+    spawnExplosion(p.x, p.y, 28, '#14b8a6');
     applyDamage(primary, p.dmg, p.fx);
     return;
   }
 
   // 默认：单体命中
+  // 为基础塔 / 狙击塔 / 剧毒塔等添加小型命中爆炸特效
+  let hitRadius = 22;
+  let hitColor = p.color;
+  if (p.type === 'sniper') {
+    hitRadius = 26;
+    spawnShotTrail(p.sourceX, p.sourceY, primary.x, primary.y, '#8b5cf6');
+  }
+  if (p.type === 'poison') {
+    hitColor = '#22c55e';
+    spawnPoisonCloud(primary.x, primary.y, 52);
+  }
+  spawnExplosion(p.x, p.y, hitRadius, hitColor);
+
   applyDamage(primary, p.dmg, p.fx);
   p.dead = true;
 }

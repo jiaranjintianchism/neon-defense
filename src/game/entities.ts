@@ -98,18 +98,18 @@ export function createEnemy(wave: number, isBoss: boolean, path: PathPoint[]): E
   let color = '#fb923c';
 
   if (kind === 'sprinter') {
-    hpMult = 0.6;
-    spdMult = 2.0;
+    hpMult = 0.7;
+    spdMult = 1.6;
     size = 10;
     color = '#22d3ee';
   } else if (kind === 'tank') {
-    hpMult = 4.0;
-    spdMult = 0.6;
+    hpMult = 4.5;
+    spdMult = 0.5;
     size = 18;
     color = '#22c55e';
   } else if (kind === 'regen') {
-    hpMult = 1.5;
-    spdMult = 0.9;
+    hpMult = 1.7;
+    spdMult = 0.8;
     size = 14;
     color = '#f472b6';
   }
@@ -120,22 +120,22 @@ export function createEnemy(wave: number, isBoss: boolean, path: PathPoint[]): E
   let bounty: number;
 
   if (isBoss) {
-    maxHp = 1500 * diff;
-    speed = 0.6 * gameState.modifiers.enemySpeed;
+    maxHp = 2000 * diff;
+    speed = 0.5 * gameState.modifiers.enemySpeed;
     radius = 30;
-    bounty = 600 + wave * 60;
+    bounty = 450 + wave * 40;
     color = '#ef4444';
   } else if (isElite) {
-    maxHp = 30 * 5.0 * diff;
-    speed = 1.2 * gameState.modifiers.enemySpeed;
+    maxHp = 40 * 5.0 * diff;
+    speed = 1.0 * gameState.modifiers.enemySpeed;
     radius = 18;
-    bounty = (12 + wave) * 2;
+    bounty = 10 + Math.floor(wave * 1.2);
     color = '#a855f7';
   } else {
-    maxHp = 30 * diff * hpMult;
-    speed = (1.8 + wave * 0.05) * gameState.modifiers.enemySpeed * spdMult;
+    maxHp = 42 * diff * hpMult;
+    speed = (1.4 + wave * 0.04) * gameState.modifiers.enemySpeed * spdMult;
     radius = size;
-    bounty = 10 + wave;
+    bounty = 6 + Math.floor(wave * 0.7);
   }
 
   return {

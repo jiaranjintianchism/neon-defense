@@ -33,11 +33,24 @@ export function updateEnemy(enemy: Enemy, path: PathPoint[]): boolean {
   const dy = enemy.targetY - enemy.y;
   const dist = Math.hypot(dx, dy) || 1;
 
-  if (dist < enemy.speed) {
-    // 到达当前目标点，转向下一个路径点
+  let spd = enemy.speed;
+
+  if (enemy.frozen > 0) {
+    spd = 0;
+    enemy.frozen -= 1;
+  }
+
+  if (enemy.slowTimer > 0) {
+    spd *= 1 - enemy.coldStacks;
+    enemy.slowTimer -= 1;
+    if (enemy.slowTimer <= 0) enemy.coldStacks = 0;
+  }
+
+  const reachThreshold = Math.max(spd, 0.4);
+
+  if (dist <= reachThreshold) {
     enemy.pathIndex += 1;
     if (enemy.pathIndex >= path.length - 1) {
-      // 路径终点：返回 true 交给上层扣血/移除
       return true;
     }
     enemy.x = enemy.targetX;
@@ -45,20 +58,7 @@ export function updateEnemy(enemy: Enemy, path: PathPoint[]): boolean {
     const next = path[enemy.pathIndex + 1];
     enemy.targetX = next.x * TILE_SIZE + TILE_SIZE / 2;
     enemy.targetY = next.y * TILE_SIZE + TILE_SIZE / 2;
-  } else {
-    let spd = enemy.speed;
-
-    if (enemy.frozen > 0) {
-      spd = 0;
-      enemy.frozen -= 1;
-    }
-
-    if (enemy.slowTimer > 0) {
-      spd *= 1 - enemy.coldStacks;
-      enemy.slowTimer -= 1;
-      if (enemy.slowTimer <= 0) enemy.coldStacks = 0;
-    }
-
+  } else if (spd > 0) {
     enemy.x += (dx / dist) * spd;
     enemy.y += (dy / dist) * spd;
   }

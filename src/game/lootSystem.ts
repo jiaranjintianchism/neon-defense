@@ -27,11 +27,11 @@ function spawnLootFloat(text: string, color: string, x: number, y: number) {
 }
 
 export function maybeDropLoot(x: number, y: number) {
-  if (Math.random() > 0.15) return;
+  if (Math.random() > 0.08) return;
   let txt = '';
   let col = '#fff';
 
-  if (Math.random() < 0.35) {
+  if (Math.random() < 0.25) {
     const keys = Object.keys(SKILL_CARDS);
     const id = keys[Math.floor(Math.random() * keys.length)];
     const card = (SKILL_CARDS as any)[id];
@@ -43,7 +43,7 @@ export function maybeDropLoot(x: number, y: number) {
   } else {
     const types = Object.keys(ORB_TYPES);
     const t = types[Math.floor(Math.random() * types.length)];
-    const r = Math.random() > 0.9 ? 2 : Math.random() > 0.6 ? 1 : 0;
+    const r = Math.random() > 0.97 ? 2 : Math.random() > 0.75 ? 1 : 0;
     gameState.inventory.orbs.push({ type: t, rarity: r, id: Math.random() });
     gameState.inventory.orbs.sort((a, b) => b.rarity - a.rarity);
     const rr = (RARITY as any)[r];
