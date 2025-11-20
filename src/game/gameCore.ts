@@ -13,7 +13,7 @@ import { updateProjectiles } from './systems/projectileSystem';
 import { handleWaveEnd } from './unlockSystem';
 import { showMapNotify } from './mapUiState';
 import { initPixi, rebuildStaticScene, syncPixiFromState, syncBgParticlesPixi, syncProjectilesPixi, syncEffectsPixi, syncGlobalFxPixi } from './pixiApp';
-import { updateEffects } from './effectSystem';
+import { updateEffects, spawnBasePulse } from './effectSystem';
 import { updateSkillsRuntime } from './skillSystem';
 
 // 基础 canvas 循环，后续可以逐步把塔防逻辑从旧 HTML 中迁移进来
@@ -195,6 +195,15 @@ function animate() {
       if (reachedEnd) {
         gameState.enemies.splice(i, 1);
         gameState.lives -= enemy.isBoss ? 20 : 1;
+
+        // 基地受击：在基地位置触发红色脉冲环
+        const p = gameState.path;
+        if (p.length > 0) {
+          const end = p[p.length - 1];
+          const baseX = end.x * TILE_SIZE + TILE_SIZE / 2;
+          const baseY = end.y * TILE_SIZE + TILE_SIZE / 2;
+          spawnBasePulse(baseX, baseY);
+        }
 
         const cont = document.getElementById('game-container');
         if (cont) {

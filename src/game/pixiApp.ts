@@ -564,6 +564,14 @@ export function syncEffectsPixi() {
       g.lineStyle(width, colorNum, 0.9 * t);
       g.moveTo(eff.fromX, eff.fromY);
       g.lineTo(eff.toX, eff.toY);
+    } else if (eff.kind === 'hitRing' && eff.x != null && eff.y != null && eff.radius != null) {
+      const r = eff.radius * (1 + 0.2 * (1 - t));
+      g.lineStyle(3, colorNum, 0.9 * t);
+      g.drawCircle(eff.x, eff.y, r);
+    } else if (eff.kind === 'basePulse' && eff.x != null && eff.y != null && eff.radius != null) {
+      const r = eff.radius * (1 + 0.3 * (1 - t));
+      g.lineStyle(6, colorNum, 0.6 * t);
+      g.drawCircle(eff.x, eff.y, r);
     } else if (eff.kind === 'shard' && eff.x != null && eff.y != null) {
       g.beginFill(colorNum, t);
       g.drawCircle(eff.x, eff.y, 3);

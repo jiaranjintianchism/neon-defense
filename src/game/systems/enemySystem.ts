@@ -2,6 +2,8 @@ import type { Enemy } from '../entities';
 import type { PathPoint } from '../constants';
 import { TILE_SIZE } from '../constants';
 import { gameState } from '../state';
+import { maybeDropLoot } from '../lootSystem';
+import { spawnShards } from '../effectSystem';
 
 // 敌人移动与状态更新系统（不负责渲染和掉落，只管数值与路径）
 
@@ -24,6 +26,20 @@ export function updateEnemy(enemy: Enemy, path: PathPoint[]): boolean {
     const dmg = enemy.maxHp * 0.002 * enemy.poisonStacks + 1 * enemy.poisonStacks;
     enemy.hp -= dmg / 60;
     if (enemy.hp < 0) enemy.hp = 0;
+  }
+
+  // 被毒死的敌人：执行死亡结算并移除
+  if (enemy.hp <= 0) {
+    const arr = gameState.enemies as any[];
+    const idx = arr.indexOf(enemy as any);
+    if (idx >= 0) {
+      gameState.money += Math.floor(enemy.bounty * gameState.modifiers.goldGain * 0.8);
+      maybeDropLoot(enemy.x, enemy.y);
+      const shardColor = (enemy as any).isBoss || (enemy as any).isElite ? '#facc15' : enemy.color;
+      spawnShards(enemy.x, enemy.y, shardColor, (enemy as any).isBoss ? 12 : 6);
+      arr.splice(idx, 1);
+    }
+    return false;
   }
 
   // 全局冻结：完全停滞

@@ -358,6 +358,14 @@ watch(
   },
 );
 
+// 当宝珠面板整体关闭时，确保 tooltip 一并隐藏
+watch(
+  () => inspectorVisible.value,
+  (visible) => {
+    if (!visible) orbTooltipVisible.value = false;
+  },
+);
+
 function selectTower(id: number) {
   if (selectedId.value === id) {
     // 再次点击同一塔型，取消放置选择

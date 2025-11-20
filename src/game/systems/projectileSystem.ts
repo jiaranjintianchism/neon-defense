@@ -2,7 +2,15 @@ import { gameState } from '../state';
 import { canvas, ctx } from '../renderContext';
 import type { Enemy, Tower } from '../entities';
 import { maybeDropLoot } from '../lootSystem';
-import { spawnExplosion, spawnChain, spawnPoisonCloud, spawnShotTrail, spawnDamageText, spawnShards } from '../effectSystem';
+import {
+  spawnExplosion,
+  spawnChain,
+  spawnPoisonCloud,
+  spawnShotTrail,
+  spawnDamageText,
+  spawnShards,
+  spawnHitRing,
+} from '../effectSystem';
 
 // 简化版弹道系统：只处理单体命中，先不实现溅射/链雷等高级效果
 
@@ -84,6 +92,10 @@ function applyDamage(enemy: Enemy, dmg: number, fx: any) {
 
   const isCrit = !!(fx && fx.crit);
   spawnDamageText(enemy.x, enemy.y - enemy.radius, dmg, isCrit);
+
+  // 命中环反馈：在敌人身上画一圈短暂的光环
+  const ringColor = isCrit ? '#facc15' : '#e5e7eb';
+  spawnHitRing(enemy.x, enemy.y, enemy.radius + 6, ringColor);
 
   if (enemy.hp <= 0) {
     gameState.money += Math.floor(enemy.bounty * gameState.modifiers.goldGain * 0.8);

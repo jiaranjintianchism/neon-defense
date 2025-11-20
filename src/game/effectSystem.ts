@@ -1,6 +1,14 @@
 import { gameState } from './state';
 
-export type EffectKind = 'explosion' | 'chain' | 'poisonCloud' | 'shotTrail' | 'damage' | 'shard';
+export type EffectKind =
+  | 'explosion'
+  | 'chain'
+  | 'poisonCloud'
+  | 'shotTrail'
+  | 'damage'
+  | 'shard'
+  | 'hitRing'
+  | 'basePulse';
 
 export interface Effect {
   kind: EffectKind;
@@ -106,6 +114,32 @@ export function spawnShards(x: number, y: number, color: string, count = 6) {
       vy: Math.sin(angle) * speed - 0.5,
     });
   }
+}
+
+export function spawnHitRing(x: number, y: number, radius: number, color = '#e5e7eb') {
+  const e: Effect = {
+    kind: 'hitRing',
+    life: 12,
+    maxLife: 12,
+    x,
+    y,
+    radius,
+    color,
+  };
+  (gameState.particles as Effect[]).push(e);
+}
+
+export function spawnBasePulse(x: number, y: number, color = '#ef4444', radius = 72) {
+  const e: Effect = {
+    kind: 'basePulse',
+    life: 24,
+    maxLife: 24,
+    x,
+    y,
+    radius,
+    color,
+  };
+  (gameState.particles as Effect[]).push(e);
 }
 
 export function updateEffects() {
